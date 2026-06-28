@@ -1,0 +1,858 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🛸 Mission: Kontakt! – Escape Room</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Segoe UI',sans-serif;background:#07080f;color:#dde;min-height:100vh;}
+canvas#stars{position:fixed;inset:0;z-index:0;pointer-events:none;}
+.wrap{max-width:860px;margin:0 auto;padding:20px;position:relative;z-index:1;}
+
+/* Scanlines + Glitch */
+body::after{content:'';position:fixed;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,.04) 2px,rgba(0,0,0,.04) 4px);pointer-events:none;z-index:9998;}
+@keyframes glitch{0%,88%,100%{transform:none;}90%{transform:skewX(-3deg);text-shadow:-3px 0 #f00,3px 0 #0ff,0 0 22px rgba(79,195,247,.4);}93%{transform:skewX(2deg);text-shadow:3px 0 #f0f,-3px 0 #0ff,0 0 22px rgba(79,195,247,.4);}95%{transform:none;}}
+h1{animation:glitch 9s infinite;}
+@keyframes blink{0%,100%{opacity:1;}50%{opacity:.2;}}
+.redalert{animation:blink .55s infinite;}
+
+/* Countdown */
+#cdo{position:fixed;inset:0;background:rgba(2,4,10,.97);z-index:100;display:flex;
+  flex-direction:column;align-items:center;justify-content:center;gap:10px;
+  border:3px solid #e53935;box-shadow:inset 0 0 80px rgba(229,57,53,.12);}
+#cdo-alarm{font-family:monospace;font-size:1.1em;font-weight:900;color:#ff1744;letter-spacing:6px;text-transform:uppercase;}
+#cdo-sub{font-family:monospace;font-size:.82em;color:#00e5ff;letter-spacing:3px;margin-bottom:4px;}
+#cdo-lbl{color:#546e7a;font-size:.76em;letter-spacing:2px;}
+#cdn{font-size:7em;font-weight:900;color:#ff1744;font-family:monospace;
+  text-shadow:0 0 50px rgba(255,23,68,.6);animation:pop 1s infinite;}
+@keyframes pop{0%,100%{transform:scale(1);}50%{transform:scale(1.1);}}
+#cdo-note{color:#607d8b;font-size:.8em;margin-top:6px;font-family:monospace;}
+
+/* Timer */
+header{text-align:center;padding:26px 0 16px;border-bottom:1px solid #1a1f2e;margin-bottom:20px;}
+h1{font-size:2em;color:#4fc3f7;text-shadow:0 0 22px rgba(79,195,247,.4);margin-bottom:4px;}
+.sub{color:#607d8b;font-size:.88em;}
+.timer-area{display:flex;flex-direction:column;align-items:center;gap:4px;margin:0 auto 20px;max-width:280px;}
+.timer-lbl{font-size:.7em;letter-spacing:1.5px;color:#ef9a9a;text-transform:uppercase;}
+.timer-num{font-family:monospace;font-size:2.4em;font-weight:700;color:#ff5252;letter-spacing:3px;
+  background:rgba(198,40,40,.1);border:1px solid #b71c1c;border-radius:10px;padding:8px 20px;}
+.penalty-txt{font-size:.75em;color:#ff7043;display:none;}
+
+/* Story */
+.story{background:rgba(13,71,161,.13);border:1px solid #1565c0;border-radius:14px;
+  padding:18px 22px;margin-bottom:18px;line-height:1.72;font-size:.93em;}
+.story h2{color:#64b5f6;margin-bottom:8px;font-size:1.05em;}
+.story strong{color:#90caf9;}
+.mnote{margin-top:10px;background:rgba(255,193,7,.07);border-left:3px solid #ffc107;
+  padding:8px 12px;border-radius:0 6px 6px 0;color:#ffe082;font-style:italic;font-size:.88em;}
+
+/* Dossier */
+.dossier{background:rgba(38,50,56,.45);border:1px solid #37474f;border-radius:14px;margin-bottom:18px;overflow:hidden;}
+.dossier-hd{display:flex;align-items:center;gap:10px;padding:12px 17px;cursor:pointer;user-select:none;background:rgba(255,255,255,.025);}
+.dossier-hd:hover{background:rgba(255,255,255,.04);}
+.dossier-icon{font-size:1.3em;}
+.dossier-title{flex:1;font-weight:700;color:#b0bec5;font-size:.95em;}
+.dossier-sub{font-size:.74em;color:#546e7a;}
+.dossier-arrow{color:#546e7a;font-size:.8em;transition:transform .2s;}
+.dossier-arrow.open{transform:rotate(90deg);}
+.dossier-body{display:none;padding:14px 17px;border-top:1px solid #263238;}
+.dos-sect{margin-bottom:14px;}
+.dos-sect:last-child{margin-bottom:0;}
+.dos-sect h4{font-size:.78em;text-transform:uppercase;letter-spacing:1.5px;color:#78909c;font-weight:700;margin-bottom:7px;padding-bottom:4px;border-bottom:1px solid #263238;}
+.dos-fact{display:flex;gap:8px;margin-bottom:6px;font-size:.87em;line-height:1.52;}
+.dos-fact .fi{min-width:22px;text-align:center;margin-top:1px;}
+.dos-fact p{color:#b0bec5;}
+.dos-fact p strong{color:#e0e0e0;}
+.dos-note{background:rgba(21,101,192,.1);border-left:3px solid #1565c0;padding:6px 11px;border-radius:0 6px 6px 0;font-size:.82em;color:#90a4ae;margin-top:4px;line-height:1.55;}
+
+/* Progress */
+.pb{height:5px;background:rgba(255,255,255,.07);border-radius:3px;overflow:hidden;margin-bottom:5px;}
+.pf{height:100%;background:linear-gradient(90deg,#1565c0,#43a047);border-radius:3px;transition:width .6s ease;width:0%;}
+.pl{text-align:center;color:#455a64;font-size:.78em;margin-bottom:16px;}
+
+/* Stations */
+.station{background:rgba(255,255,255,.02);border:1px solid #1c2631;border-radius:14px;margin-bottom:16px;overflow:hidden;transition:border-color .3s,opacity .3s;}
+.station.locked{opacity:.28;pointer-events:none;}
+.station.open{border-color:#1565c0;}
+.station.done{border-color:#388e3c;background:rgba(56,142,60,.04);}
+.sth{display:flex;align-items:center;gap:11px;padding:13px 17px;background:rgba(255,255,255,.03);cursor:pointer;user-select:none;}
+.sth:hover{background:rgba(255,255,255,.055);}
+.badge{width:33px;height:33px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:.95em;flex-shrink:0;background:#1565c0;color:#fff;}
+.station.done .badge{background:#388e3c;}
+.station.locked .badge{background:#37474f;}
+.stitle{font-size:.98em;font-weight:600;color:#cfd8dc;flex:1;}
+.stag{font-size:.74em;padding:3px 8px;border-radius:12px;font-weight:600;}
+.tlock{background:rgba(55,71,79,.5);color:#78909c;}
+.topen{background:rgba(21,101,192,.3);color:#64b5f6;}
+.tdone{background:rgba(56,142,60,.3);color:#81c784;}
+.stb{padding:0 17px 18px;}
+.step2{display:none;margin-top:12px;border-top:1px dashed #1c2b35;padding-top:12px;}
+
+/* Info */
+.ib{background:rgba(21,101,192,.1);border-left:3px solid #1565c0;padding:11px 14px;margin:12px 0;border-radius:0 8px 8px 0;line-height:1.68;font-size:.9em;}
+.ib .hd{font-size:.7em;text-transform:uppercase;letter-spacing:1.5px;color:#4fc3f7;font-weight:700;margin-bottom:6px;}
+.ib strong{color:#90caf9;}
+
+/* Taskbox */
+.tb2{background:rgba(0,0,0,.2);border:1px solid #1c2b35;border-radius:10px;padding:13px 15px;margin:10px 0;}
+.tb2 h3{color:#81d4fa;font-size:.88em;font-weight:700;margin-bottom:9px;}
+.tnote{color:#607d8b;font-size:.8em;margin-bottom:9px;font-style:italic;}
+
+/* W/F */
+.wf-grid{display:flex;flex-direction:column;gap:7px;}
+.wf-row{display:flex;align-items:center;gap:8px;padding:8px 10px;background:rgba(255,255,255,.03);border-radius:8px;border:1px solid #1c2631;}
+.wf-num{font-size:.75em;color:#455a64;font-weight:700;min-width:20px;}
+.wf-text{font-size:.88em;flex:1;line-height:1.45;}
+.wf-btns{display:flex;gap:5px;flex-shrink:0;}
+.wfb{border:1px solid #333;border-radius:6px;padding:5px 10px;font-size:.78em;font-weight:700;cursor:pointer;background:rgba(255,255,255,.04);color:#78909c;transition:all .15s;white-space:nowrap;}
+.wfb:hover{border-color:#555;}
+.wfb.wa{background:rgba(56,142,60,.3);border-color:#388e3c;color:#a5d6a7;}
+.wfb.fa{background:rgba(198,40,40,.25);border-color:#c62828;color:#ef9a9a;}
+
+/* Logic deduction */
+.deduct-cards{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0;}
+@media(max-width:500px){.deduct-cards{grid-template-columns:1fr;}}
+.dcard{background:rgba(255,255,255,.04);border:2px solid #263238;border-radius:10px;padding:11px 13px;cursor:pointer;transition:all .18s;}
+.dcard:hover{border-color:#4fc3f7;}
+.dcard.chosen{border-color:#388e3c;background:rgba(56,142,60,.15);}
+.dcard.wrong-pick{border-color:#c62828;background:rgba(198,40,40,.12);}
+.dcard-title{font-weight:700;color:#81d4fa;font-size:.88em;margin-bottom:5px;}
+.dcard-body{font-size:.8em;color:#90a4ae;line-height:1.45;}
+
+/* Anagrams */
+.anagram-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px;}
+@media(max-width:480px){.anagram-grid{grid-template-columns:1fr;}}
+.ang-row{display:flex;align-items:center;gap:8px;padding:8px 10px;background:rgba(255,255,255,.03);border-radius:8px;border:1px solid #1c2631;}
+.ang-word{font-family:monospace;font-size:1.05em;font-weight:700;color:#ffd54f;min-width:85px;letter-spacing:2px;}
+.ang-input{flex:1;background:rgba(0,0,0,.35);border:1.5px solid #37474f;color:#e0e0e0;
+  border-radius:6px;padding:6px 9px;font-size:.88em;font-family:monospace;text-transform:uppercase;}
+.ang-input:focus{outline:none;border-color:#4fc3f7;}
+.ang-input.ok{border-color:#388e3c;color:#a5d6a7;}
+.ang-input.bad{border-color:#c62828;color:#ef9a9a;}
+.ang-status{font-size:1em;min-width:16px;}
+
+/* Drag & Drop */
+.drag-sec{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px;}
+@media(max-width:540px){.drag-sec{grid-template-columns:1fr;}}
+.dpool h4,.dzone h4{color:#607d8b;font-size:.72em;letter-spacing:1px;text-transform:uppercase;margin-bottom:6px;}
+.ppool{display:flex;flex-direction:column;gap:5px;min-height:40px;}
+.pitem{background:rgba(21,101,192,.2);border:1.5px solid #1565c0;border-radius:7px;padding:7px 10px;cursor:grab;font-size:.86em;font-weight:600;color:#90caf9;user-select:none;transition:all .13s;}
+.pitem:hover{background:rgba(21,101,192,.32);}
+.pitem.dragging{opacity:.3;}
+.pitem.placed{background:rgba(56,142,60,.13);border-color:#388e3c;color:#a5d6a7;cursor:default;}
+.pitem.placed:hover{background:rgba(56,142,60,.13);}
+.dslots{display:flex;flex-direction:column;gap:5px;}
+.dslot{display:flex;align-items:center;gap:6px;}
+.snum{font-size:.73em;color:#455a64;font-weight:700;min-width:17px;text-align:right;}
+.sbox{flex:1;height:33px;border:1.5px dashed #37474f;border-radius:7px;display:flex;align-items:center;
+  padding:0 8px;font-size:.83em;color:#455a64;transition:all .18s;}
+.sbox.dov{border-color:#4fc3f7;background:rgba(79,195,247,.07);}
+.sbox.filled{border-style:solid;border-color:#388e3c;background:rgba(56,142,60,.1);color:#a5d6a7;font-weight:600;}
+.sbox.wrong{border-color:#c62828;background:rgba(198,40,40,.1);color:#ef9a9a;}
+.drag-acts{display:flex;gap:7px;margin-top:9px;flex-wrap:wrap;}
+
+/* Quiz buttons */
+.qbtns{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px;}
+.qbtn{background:rgba(255,255,255,.05);border:1.5px solid #37474f;color:#90a4ae;border-radius:8px;padding:8px 16px;font-size:.87em;font-weight:600;cursor:pointer;transition:all .13s;}
+.qbtn:hover{border-color:#4fc3f7;color:#4fc3f7;}
+.qbtn.qok{background:rgba(56,142,60,.25);border-color:#388e3c;color:#a5d6a7;}
+.qbtn.qno{background:rgba(198,40,40,.2);border-color:#c62828;color:#ef9a9a;}
+
+/* Cipher build */
+.greek-ref{background:rgba(103,58,183,.1);border:1px solid #4527a0;border-radius:10px;padding:12px 16px;margin:10px 0;}
+.greek-ref .gr-lbl{font-size:.72em;color:#9575cd;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;}
+.greek-seq{display:flex;flex-wrap:wrap;gap:6px;}
+.greek-cell{text-align:center;background:rgba(0,0,0,.3);border:1px solid #4527a0;border-radius:6px;padding:5px 10px;font-size:.88em;}
+.greek-cell .gsym{font-size:1.1em;font-weight:700;color:#ce93d8;}
+.greek-cell .gnum{font-size:.7em;color:#7e57c2;margin-top:2px;}
+
+.signal-big{font-family:monospace;font-size:1.5em;color:#e040fb;letter-spacing:6px;font-weight:700;text-align:center;margin:10px 0;padding:10px;background:rgba(103,58,183,.1);border-radius:8px;border:1px solid #4527a0;}
+
+.dec-rows{display:flex;flex-direction:column;gap:5px;margin-top:8px;}
+.dec-row{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:6px;}
+.dec-row.hl{background:rgba(255,215,0,.06);border:1px solid rgba(255,215,0,.2);}
+.dec-sym{font-family:monospace;font-size:1.1em;font-weight:700;color:#ce93d8;min-width:24px;}
+.dec-row.hl .dec-sym{color:#ffd700;font-size:1.25em;}
+.dec-arr{color:#455a64;font-size:.8em;}
+.dec-sel{background:#111827;color:#90caf9;border:1px solid #37474f;border-radius:6px;padding:5px 8px;font-size:.84em;cursor:pointer;flex:1;}
+.dec-sel:focus{outline:none;border-color:#7c4dff;}
+.dec-pos{font-size:.75em;color:#78909c;}
+.hl-badge{font-size:.72em;color:#ffd700;margin-left:4px;}
+
+/* Code section */
+.cs{background:rgba(255,193,7,.06);border:1px solid #e65100;border-radius:12px;padding:14px;margin-top:12px;text-align:center;}
+.cs h3{color:#ffcc02;margin-bottom:6px;font-size:.92em;}
+.cs-riddle{color:#ffe082;font-style:italic;font-size:.86em;margin-bottom:11px;line-height:1.52;}
+.crow{display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap;}
+.crow input{width:63px;height:48px;font-size:1.65em;text-align:center;font-family:monospace;font-weight:700;
+  background:rgba(0,0,0,.4);border:2px solid #e65100;color:#ffcc02;border-radius:8px;}
+.crow input::-webkit-inner-spin-button{-webkit-appearance:none;}
+.crow input:focus{outline:none;border-color:#ffeb3b;}
+.btn-ck{background:#e65100;color:#fff;border:none;padding:9px 18px;border-radius:8px;font-size:.88em;font-weight:700;cursor:pointer;}
+.btn-ck:hover{background:#bf360c;}
+
+.fb{margin-top:8px;padding:7px 12px;border-radius:7px;font-weight:600;font-size:.85em;display:none;}
+.fb.ok{background:rgba(56,142,60,.2);border:1px solid #388e3c;color:#a5d6a7;display:block;}
+.fb.er{background:rgba(198,40,40,.2);border:1px solid #c62828;color:#ef9a9a;display:block;}
+
+.hbtn{background:none;border:1px dashed #37474f;color:#546e7a;padding:3px 10px;border-radius:20px;cursor:pointer;font-size:.76em;margin-top:6px;}
+.hbtn:hover{border-color:#ffc107;color:#ffc107;}
+.hbox{display:none;background:rgba(255,193,7,.07);border:1px solid #e65100;border-radius:6px;padding:7px 11px;margin-top:5px;color:#ffe082;font-size:.82em;text-align:left;}
+
+/* Buttons */
+.btn{border:none;border-radius:8px;padding:8px 16px;font-size:.86em;font-weight:700;cursor:pointer;transition:all .13s;}
+.bblu{background:#1565c0;color:#fff;} .bblu:hover{background:#1976d2;}
+.bgry{background:#37474f;color:#fff;} .bgry:hover{background:#455a64;}
+
+/* Final */
+.fin{background:rgba(49,27,146,.17);border:2px solid #4527a0;border-radius:16px;padding:24px 18px;text-align:center;margin-top:24px;}
+.fin h2{color:#b39ddb;font-size:1.25em;margin-bottom:6px;}
+.digits{display:flex;justify-content:center;gap:8px;margin:14px 0;flex-wrap:wrap;}
+.dgt{width:60px;height:64px;background:rgba(0,0,0,.4);border:2px solid #4527a0;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:1.85em;font-weight:700;color:#7e57c2;font-family:monospace;transition:all .3s;}
+.dgt.rdy{border-color:#7c4dff;color:#ea80fc;box-shadow:0 0 13px rgba(234,128,252,.3);}
+.sep{font-size:1.6em;color:#4527a0;}
+.bfin{background:#4527a0;color:#fff;border:none;padding:11px 26px;border-radius:10px;font-size:.93em;font-weight:700;cursor:pointer;transition:all .18s;margin-top:4px;}
+.bfin:hover:not(:disabled){background:#6200ea;transform:translateY(-2px);}
+.bfin:disabled{opacity:.35;cursor:not-allowed;}
+
+/* Victory */
+.vic{display:none;text-align:center;padding:32px 14px;}
+.vic h2{font-size:1.85em;color:#ffd700;text-shadow:0 0 20px rgba(255,215,0,.45);margin-bottom:6px;}
+.time-box{background:rgba(255,215,0,.08);border:2px solid #ffd700;border-radius:14px;padding:16px 26px;display:inline-block;margin:12px 0;}
+.tlbl{font-size:.76em;color:#ffa000;text-transform:uppercase;letter-spacing:1.5px;margin-bottom:3px;}
+.tval{font-family:monospace;font-size:2.8em;font-weight:900;color:#ffd700;letter-spacing:4px;}
+.tsub{font-size:.78em;color:#ff7043;margin-top:3px;}
+.amsg{background:rgba(255,215,0,.07);border:2px solid #ffd700;border-radius:14px;padding:20px;margin:14px 0;line-height:1.78;color:#ffe082;font-size:.95em;text-align:left;}
+.amsg .sender{font-size:.78em;color:#555;margin-top:9px;}
+
+footer{text-align:center;padding:22px;color:#37474f;font-size:.74em;}
+
+/* Fragment Modal */
+#fragModal{position:fixed;inset:0;background:rgba(0,2,10,.92);z-index:150;display:none;align-items:center;justify-content:center;padding:16px;}
+#fragBox{max-width:560px;width:100%;background:#020d1a;border:2px solid #00e5ff;border-radius:16px;padding:28px 24px;text-align:center;box-shadow:0 0 60px rgba(0,229,255,.2);}
+.ft-label{font-family:monospace;font-size:.72em;letter-spacing:3px;color:#00e5ff;text-transform:uppercase;margin-bottom:8px;}
+.ft-num{font-size:1.6em;font-weight:900;color:#00e5ff;font-family:monospace;margin-bottom:14px;letter-spacing:2px;}
+.ft-bar{font-family:monospace;font-size:.78em;color:#006978;letter-spacing:1px;margin:8px 0;}
+.ft-msg{color:#b2ebf2;line-height:1.82;font-style:italic;font-size:.96em;margin:12px 0;padding:0 6px;}
+.ft-cite{font-size:.72em;color:#37474f;font-family:monospace;margin-top:10px;}
+#fragBtn{background:#006978;color:#e0f7fa;border:1px solid #00e5ff;padding:10px 24px;border-radius:8px;font-weight:700;cursor:pointer;margin-top:16px;font-size:.88em;letter-spacing:.5px;transition:all .15s;}
+#fragBtn:hover{background:#00838f;transform:translateY(-1px);}
+
+/* Classified stamp */
+.classified{display:inline-block;border:2px solid #e53935;color:#e53935;font-size:.64em;font-weight:900;letter-spacing:3px;padding:2px 8px;border-radius:3px;text-transform:uppercase;transform:rotate(-2deg);font-family:monospace;}
+.seti-tag{font-family:monospace;font-size:.68em;color:#e53935;letter-spacing:3px;text-transform:uppercase;}
+</style>
+</head>
+<body>
+<canvas id="stars"></canvas>
+
+<!-- Fragment Modal -->
+<div id="fragModal">
+  <div id="fragBox">
+    <div class="ft-label">📡 Geheimprotokoll XK-17 · Signal-Fragment</div>
+    <div class="ft-num" id="fNum"></div>
+    <div class="ft-bar">▓▒░ ÜBERTRAGUNG BEGINNT ░▒▓</div>
+    <div class="ft-msg" id="fMsg"></div>
+    <div class="ft-bar" id="fBar2">▓▒░ ÜBERTRAGUNG UNTERBROCHEN ░▒▓</div>
+    <div class="ft-cite" id="fCite"></div>
+    <button id="fragBtn" onclick="closeFragModal()">▶ Weiter</button>
+  </div>
+</div>
+
+<!-- Countdown -->
+<div id="cdo">
+  <div id="cdo-alarm" class="redalert">⚠&nbsp;&nbsp;ALARM&nbsp;&nbsp;⚠</div>
+  <div id="cdo-sub">UNBEKANNTES SIGNAL INTERCEPTED</div>
+  <div id="cdo-lbl">SETI-PROTOKOLL XK-17 AKTIVIERT · MISSION STARTET IN</div>
+  <div id="cdn">3</div>
+  <div id="cdo-note">⚠ Jede falsche Code-Eingabe kostet 30 Sekunden Strafzeit!</div>
+</div>
+
+<div class="wrap">
+<header>
+  <div class="seti-tag" style="margin-bottom:6px;">▸ SETI-PROTOKOLL XK-17 ◂ GEHEIMAKTE ◂ ZUGANG: EINGESCHRÄNKT ▸</div>
+  <div style="font-size:2.8em;margin:6px 0;">🛸</div>
+  <h1>MISSION: KONTAKT!</h1>
+  <div class="sub">ALIEN-SIGNAL DETEKTIERT · ENTSCHLÜSSELUNG ERFORDERLICH · KLASSE 7 PHYSIK NRW</div>
+</header>
+
+<div class="timer-area">
+  <div class="timer-lbl">⏳ Verbleibende Zeit</div>
+  <div class="timer-num" id="timerNum">45:00</div>
+  <div class="penalty-txt" id="penaltyTxt"></div>
+</div>
+
+<div class="story">
+  <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap;">
+    <span class="classified">● GEHEIM</span>
+    <span style="font-family:monospace;font-size:.7em;color:#e53935;letter-spacing:2px;">SETI-PROTOKOLL XK-17 · KLASSIFIZIERUNGSGRAD: ALPHA</span>
+  </div>
+  <h2>📡 Eingehende Übertragung – 03:47 UTC</h2>
+  <p>Das Radioteleskop FAST (China) schlägt Alarm: Ein <strong>strukturiertes, nichtnatürliches Signal aus dem Sternbild Schwan</strong> wurde empfangen – Ursprung: <strong>301 Lichtjahre entfernt</strong>, Richtung Kepler-1649c. Frequenz: 1420 MHz (Wasserstofflinie). Die Botschaft ist mit einem <strong>dreistelligen Entschlüsselungscode</strong> gesichert.</p>
+  <p style="margin-top:8px;">Euer Team wurde <strong>aktiviert</strong>. Ihr habt <strong>45 Minuten</strong>, bevor das Signal auf unerklärliche Weise verstummt. Löst alle drei Protokolle – jedes liefert eine Ziffer des Codes. Nach jeder gelösten Station enthüllt sich ein Fragment der Botschaft.</p>
+  <div class="mnote">⚠️ Jedes Protokoll hat <strong>zwei Schritte</strong>. Schritt 2 öffnet sich erst nach vollständig korrektem Schritt 1. Falsche Code-Eingaben kosten <strong>30 Sek. Strafzeit</strong>!</div>
+  <div style="margin-top:10px;background:rgba(198,40,40,.18);border:2px solid #e53935;border-radius:8px;padding:10px 14px;display:flex;align-items:center;gap:10px;">
+    <span style="font-size:1.4em;flex-shrink:0;">🚨</span>
+    <div>
+      <div style="color:#ff1744;font-weight:900;font-family:monospace;letter-spacing:2px;font-size:.85em;margin-bottom:3px;">ALERT – PFLICHTLEKTÜRE VOR MISSIONSBEGINN</div>
+      <div style="color:#ef9a9a;font-size:.87em;line-height:1.5;">Klappt die <strong style="color:#ff5252;">GEHEIMAKTE XK-17</strong> (gelbes Feld direkt unter dieser Box) vollständig auf und lest alle Fakten – bevor ihr mit den Protokollen beginnt! Ohne dieses Wissen ist die Mission nicht lösbar.</div>
+    </div>
+  </div>
+</div>
+
+<!-- Dossier -->
+<div class="dossier">
+  <div class="dossier-hd" onclick="togDossier()">
+    <div class="dossier-icon">🗂️</div>
+    <div>
+      <div class="dossier-title">GEHEIMAKTE XK-17 · Forschungsprotokoll „Leben im All"</div>
+      <div class="dossier-sub">⚠ VERTRAULICH · Alle Fakten für die Mission · jederzeit nachschlagen</div>
+    </div>
+    <div class="dossier-arrow" id="dosArrow">▶</div>
+  </div>
+  <div class="dossier-body" id="dosBody">
+
+    <div class="dos-sect">
+      <h4>🌡️ Die habitable Zone (Goldlöckchen-Zone)</h4>
+      <div class="dos-fact"><span class="fi">🎯</span><p>Als <strong>habitable Zone</strong> bezeichnet man den Bereich um einen Stern, in dem die Temperaturen flüssiges Wasser an der Oberfläche ermöglichen – nicht zu heiß, nicht zu kalt.</p></div>
+      <div class="dos-fact"><span class="fi">✅</span><p>Die <strong>Erde</strong> liegt ideal in dieser Zone. Durchschnittstemperatur: ca. 15 °C, 71 % der Oberfläche ist flüssiges Wasser.</p></div>
+      <div class="dos-fact"><span class="fi">🔥</span><p>Die <strong>Venus</strong> liegt zwar in Sonnennähe, ist aber <em>nicht</em> lebensfreundlich: Ihre dichte CO₂-Atmosphäre erzeugt einen extremen Treibhauseffekt – die Oberfläche ist bis zu <strong>465 °C</strong> heiß. Flüssiges Wasser gibt es dort nicht.</p></div>
+      <div class="dos-fact"><span class="fi">❄️</span><p><strong>Mars</strong> liegt an der äußeren Grenze der habitablen Zone. Seine Atmosphäre ist 100× dünner als die der Erde, er hat <strong>kein schützendes Magnetfeld</strong> mehr – und auf seiner Oberfläche gibt es heute <em>kein flüssiges Wasser</em>, nur Eis an den Polen.</p></div>
+    </div>
+
+    <div class="dos-sect">
+      <h4>💧 Wasser auch ohne Sonne?</h4>
+      <div class="dos-fact"><span class="fi">🌕</span><p><strong>Europa</strong> (Jupitermond): Unter einer dicken Eisdecke verbirgt sich wahrscheinlich ein flüssiger Ozean – tiefer als alle Ozeane der Erde zusammen. Die Wärmequelle sind <strong>Gezeitenkräfte</strong>: Jupiters Schwerkraft „knetet" den Mond und erzeugt Reibungswärme im Inneren.</p></div>
+      <div class="dos-fact"><span class="fi">💦</span><p><strong>Enceladus</strong> (Saturnmond): Die Raumsonde <em>Cassini</em> flog 2017 durch gewaltige <strong>Wassergeysire</strong>, die Enceladus aus Rissen an seinem Südpol schleudert. Darunter: ein globaler Untergrundsee. Auch hier: Gezeitenwärme statt Sonnenlicht.</p></div>
+      <div class="dos-note">Fazit: Leben braucht nicht zwingend direkte Sonnenenergie. Gezeitenkräfte, Radioaktivität oder chemische Energie können alternative Wärmequellen sein.</div>
+    </div>
+
+    <div class="dos-sect">
+      <h4>🧬 Was ist Leben – und was braucht es wirklich?</h4>
+      <div class="dos-fact"><span class="fi">💡</span><p>Vier Grundvoraussetzungen für Leben (wie wir es kennen): <strong>flüssiges Wasser, eine Energiequelle, geeignete Temperaturen, eine schützende Atmosphäre</strong> (oder ein Magnetfeld).</p></div>
+      <div class="dos-fact"><span class="fi">🦠</span><p>Braucht Leben immer <strong>Sauerstoff</strong>? <em>Nein!</em> Es gibt zahlreiche Bakterienarten (<em>Anaerobier</em>), die völlig ohne Sauerstoff auskommen – sie leben z. B. in tiefen Meeresböden oder heißen Vulkanschloten. Sauerstoff ist für <em>uns</em> nötig, aber kein universelles Lebensmerkmal.</p></div>
+    </div>
+
+    <div class="dos-sect">
+      <h4>🪐 Das Sonnensystem auf einen Blick</h4>
+      <div class="dos-fact"><span class="fi">☀️</span><p>Es gibt <strong>8 Planeten</strong> in unserem Sonnensystem. Merkhilfe für die Reihenfolge von innen nach außen: <strong>M</strong>ein <strong>V</strong>ater <strong>E</strong>rklärt <strong>M</strong>ir <strong>J</strong>eden <strong>S</strong>onntag <strong>U</strong>nsere <strong>N</strong>achbarschaft → Merkur · Venus · Erde · Mars · Jupiter · Saturn · Uranus · Neptun</p></div>
+      <div class="dos-fact"><span class="fi">📍</span><p>Die <strong>Erde</strong> ist der <em>dritte</em> Planet von der Sonne aus – nach Merkur und Venus.</p></div>
+    </div>
+
+    <div class="dos-sect">
+      <h4>💫 Lichtjahre &amp; Entfernungen</h4>
+      <div class="dos-fact"><span class="fi">📏</span><p>Ein <strong>Lichtjahr</strong> ist eine <em>Entfernungsangabe</em>, <strong>keine Zeitangabe</strong>! Es ist die Strecke, die Licht in einem Jahr zurücklegt: etwa <strong>9,46 Billionen Kilometer</strong>. Der nächste Stern (Proxima Centauri) ist ca. 4,2 Lichtjahre entfernt.</p></div>
+      <div class="dos-fact"><span class="fi">⏱️</span><p>Licht braucht ca. <strong>8 Minuten</strong> von der Sonne bis zur Erde. Das zeigt, wie riesig selbst die Abstände in <em>unserem</em> Sonnensystem sind – geschweige denn zwischen den Sternen.</p></div>
+    </div>
+
+  </div>
+</div>
+
+<div class="pb"><div class="pf" id="pf"></div></div>
+<div class="pl" id="pl">0 von 3 Protokollen entschlüsselt</div>
+
+<!-- ════════════════ STATION 1 ════════════════ -->
+<div class="station open" id="s1">
+  <div class="sth" onclick="togBody(1)">
+    <div class="badge">1</div>
+    <div class="stitle">🔬 PROTOKOLL 1: Lebensform-Analyse</div>
+    <span class="stag topen" id="tag1">🔓 ZUGANG GEWÄHRT</span>
+  </div>
+  <div class="stb" id="body1">
+    <div class="ib">
+      <div class="hd">📖 Hintergrundwissen</div>
+      <p>Für Leben, wie wir es kennen, sind vier Voraussetzungen nötig: <strong>flüssiges Wasser</strong>, eine <strong>Energiequelle</strong>, eine <strong>schützende Atmosphäre</strong> und <strong>geeignete Temperaturen</strong>. Den Bereich um einen Stern, wo das alles möglich ist, nennt man <strong>habitable Zone</strong> (auch „Goldlöckchen-Zone").</p>
+      <p style="margin-top:7px;">Manche Monde weit von der Sonne haben durch <strong>Gezeitenkräfte</strong> ihres Riesenplaneten flüssiges Wasser tief unter einer Eisdecke – z. B. <strong>Europa</strong> (Jupitermond) und <strong>Enceladus</strong> (Saturnmond). Die Cassini-Raumsonde hat 2017 sogar bestätigt: Enceladus schleudert Wassergeysire ins All!</p>
+    </div>
+
+    <!-- Schritt 1: WAHR/FALSCH -->
+    <div class="tb2">
+      <h3>🧪 Schritt 1: Wahr oder Falsch?</h3>
+      <p class="tnote">Lies jede Aussage sorgfältig und entscheide. Alle 10 müssen korrekt sein, bevor Schritt 2 erscheint. Tipp: Einige Aussagen klingen plausibel, sind aber falsch!</p>
+      <div class="wf-grid" id="wfGrid"></div>
+      <div style="text-align:center;margin-top:11px;">
+        <button class="btn bblu" id="btnWF" onclick="checkWF()" disabled>✔ Auswertung</button>
+        <div class="fb" id="fbWF"></div>
+      </div>
+    </div>
+
+    <!-- Schritt 2: Logik-Deduktion -->
+    <div class="step2" id="step2_s1">
+      <div class="tb2">
+        <h3>🧠 Schritt 2: Wer ist lebensfreundlich?</h3>
+        <p class="tnote">Vier Himmelskörper wurden analysiert. Lese die Beschreibungen und wähle denjenigen aus, der <strong>alle vier Lebensvoraussetzungen</strong> gleichzeitig erfüllt!</p>
+        <div class="deduct-cards" id="deductCards">
+          <div class="dcard" onclick="pickDeduct(this,'wrong')">
+            <div class="dcard-title">🌕 Himmelskörper A</div>
+            <div class="dcard-body">Liegt in habitabler Zone. Oberfläche: 465 °C. Dichte CO₂-Atmosphäre. Kein flüssiges Wasser vorhanden.</div>
+          </div>
+          <div class="dcard" onclick="pickDeduct(this,'correct')">
+            <div class="dcard-title">🌍 Himmelskörper B</div>
+            <div class="dcard-body">Liegt in habitabler Zone. Oberfläche: ø 15 °C. Schützende Atmosphäre + Magnetfeld. 71 % der Oberfläche: flüssiges Wasser. Energiequelle: Sonne.</div>
+          </div>
+          <div class="dcard" onclick="pickDeduct(this,'wrong')">
+            <div class="dcard-title">🔴 Himmelskörper C</div>
+            <div class="dcard-body">Liegt an Grenze der habitablen Zone. Sehr dünne Atmosphäre. Kein Magnetfeld. Wasser nur als Eis an den Polen und evtl. unterirdisch.</div>
+          </div>
+          <div class="dcard" onclick="pickDeduct(this,'wrong')">
+            <div class="dcard-title">🟡 Himmelskörper D</div>
+            <div class="dcard-body">Weit außerhalb habitabler Zone. Unterirdischer Ozean durch Gezeitenwärme. Kein Sonnenlicht erreicht die Oberfläche. Eisige Oberfläche.</div>
+          </div>
+        </div>
+        <div class="fb" id="fbDeduct"></div>
+      </div>
+
+      <div class="cs">
+        <h3>🔐 Code-Rätsel – Station 1</h3>
+        <div class="cs-riddle">Wie viele WAHR-Aussagen gab es in Schritt 1?<br>Zähle deine <em>grünen</em> Antworten – das ist eure <strong>erste Ziffer</strong>!</div>
+        <div class="crow">
+          <input type="number" id="inp1" min="0" max="9" placeholder="?">
+          <button class="btn-ck" onclick="checkCode(1,4)">✔ Bestätigen</button>
+        </div>
+        <div class="fb" id="fb1"></div>
+        <br><button class="hbtn" onclick="togHint('h1')">💡 Tipp</button>
+        <div class="hbox" id="h1">Schau auf Schritt 1: Wie viele Aussagen hast du mit WAHR markiert (grün)? Zähle sie genau!</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════ STATION 2 ════════════════ -->
+<div class="station locked" id="s2">
+  <div class="sth" onclick="togBody(2)">
+    <div class="badge">2</div>
+    <div class="stitle">🛸 PROTOKOLL 2: Koordinaten-Mapping</div>
+    <span class="stag tlock" id="tag2">🔒 GESPERRT</span>
+  </div>
+  <div class="stb" id="body2" style="display:none;">
+    <div class="ib">
+      <div class="hd">📖 Hintergrundwissen</div>
+      <p>Unser Sonnensystem hat <strong>8 Planeten</strong>, die sich stark in Größe, Zusammensetzung und Abstand zur Sonne unterscheiden. Die Reihenfolge: Merkhilfe – <em>„<strong>M</strong>ein <strong>V</strong>ater <strong>E</strong>rklärt <strong>M</strong>ir <strong>J</strong>eden <strong>S</strong>onntag <strong>U</strong>nsere <strong>N</strong>achbarschaft"</em></p>
+    </div>
+
+    <!-- Schritt 1: Anagramme -->
+    <div class="tb2">
+      <h3>🔤 Schritt 1: Planetennamen-Anagramme</h3>
+      <p class="tnote">Die 8 Planetennamen sind durcheinandergebracht! Löse alle Anagramme – tippe den richtigen Planetennamen in GROSSBUCHSTABEN. Erst wenn alle 8 stimmen, öffnet sich Schritt 2.</p>
+      <div class="anagram-grid" id="angGrid"></div>
+      <div style="text-align:center;margin-top:10px;">
+        <button class="btn bblu" id="btnAng" onclick="checkAnagrams()">✔ Anagramme prüfen</button>
+        <div class="fb" id="fbAng"></div>
+      </div>
+    </div>
+
+    <!-- Schritt 2: Drag & Drop + Quiz -->
+    <div class="step2" id="step2_s2">
+      <div class="tb2">
+        <h3>🔢 Schritt 2: Bringe sie in die richtige Reihenfolge!</h3>
+        <p class="tnote">Ziehe die Planeten aus dem Vorrat in die nummerierten Felder – von der Sonne aus gesehen. Alle 8 müssen stimmen!</p>
+        <div class="drag-sec">
+          <div class="dpool"><h4>🪐 Vorrat</h4><div class="ppool" id="pool" ondragover="event.preventDefault()" ondrop="dropToPool(event)"></div></div>
+          <div class="dzone"><h4>☀️ Reihenfolge (1 = nächster)</h4><div class="dslots" id="slots"></div></div>
+        </div>
+        <div class="drag-acts">
+          <button class="btn bblu" id="btnDrag" onclick="checkDrag()" disabled>✔ Reihenfolge prüfen</button>
+          <button class="btn bgry" onclick="resetDrag()">↺ Reset</button>
+        </div>
+        <div class="fb" id="fbDrag"></div>
+      </div>
+
+      <div class="step2" id="step2_quiz" style="border-top:none;padding-top:0;">
+        <div class="tb2">
+          <h3>🧠 Schritt 3: Planetenquiz</h3>
+          <p class="tnote">Beweise, dass du die Reihenfolge wirklich kennst!</p>
+          <p style="color:#81d4fa;font-size:.88em;font-weight:600;margin-bottom:8px;">Frage 1: Welcher Planet steht an <u>5. Stelle</u> von der Sonne?</p>
+          <div class="qbtns" id="q1btns"></div>
+          <div class="fb" id="fbQ1"></div>
+          <div id="q2wrap" style="display:none;margin-top:12px;">
+            <p style="color:#81d4fa;font-size:.88em;font-weight:600;margin-bottom:8px;">Frage 2: Zwischen welchen beiden Planeten liegt <u>Uranus</u>?</p>
+            <div class="qbtns" id="q2btns"></div>
+            <div class="fb" id="fbQ2"></div>
+          </div>
+        </div>
+
+        <div class="cs">
+          <h3>🔐 Code-Rätsel – Station 2</h3>
+          <div class="cs-riddle">Wie viele Planeten hast du gerade in die richtige Reihenfolge gebracht?<br>Diese Zahl ist eure <strong>zweite Ziffer</strong>!</div>
+          <div class="crow">
+            <input type="number" id="inp2" min="0" max="9" placeholder="?">
+            <button class="btn-ck" onclick="checkCode(2,8)">✔ Bestätigen</button>
+          </div>
+          <div class="fb" id="fb2"></div>
+          <br><button class="hbtn" onclick="togHint('h2')">💡 Tipp</button>
+          <div class="hbox" id="h2">Zähle, wie viele Felder du in Schritt 2 befüllt hast. Das ist die Anzahl der Planeten in unserem Sonnensystem.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════ STATION 3 ════════════════ -->
+<div class="station locked" id="s3">
+  <div class="sth" onclick="togBody(3)">
+    <div class="badge">3</div>
+    <div class="stitle">📡 PROTOKOLL 3: Signal-Entschlüsselung</div>
+    <span class="stag tlock" id="tag3">🔒 GESPERRT</span>
+  </div>
+  <div class="stb" id="body3" style="display:none;">
+    <div class="ib">
+      <div class="hd">📖 Hintergrundwissen</div>
+      <p>Das Signal enthält eine <strong>astronomische Ortsangabe</strong>. Die Aliens nutzen die <strong>ersten 8 Buchstaben des griechischen Alphabets</strong> – in der Reihenfolge, wie die Planeten eures Sonnensystems von der Sonne aus gezählt werden.</p>
+      <p style="margin-top:7px;">Das heißt: Der 1. Planet = Α (Alpha), der 2. Planet = Β (Beta), der 3. Planet = Γ (Gamma) … usw. Die Zuordnung musst du selbst herstellen – nutze dein Wissen aus Station 2!</p>
+    </div>
+
+    <!-- Schritt 1: Chiffre aufbauen & decodieren -->
+    <div class="tb2">
+      <h3>🔓 Schritt 1: Decodiere das Alien-Signal!</h3>
+      <p class="tnote">Unten siehst du die griechischen Buchstaben Α bis Θ mit ihren Positionen. Nutze die Planetenreihenfolge aus Station 2, um die Chiffre selbst aufzubauen und alle 5 Symbole zu decodieren.</p>
+
+      <div class="greek-ref">
+        <div class="gr-lbl">Griechisches Alphabet (Positions-Referenz)</div>
+        <div class="greek-seq" id="greekSeq"></div>
+      </div>
+
+      <div class="signal-big">Ζ · Ε · Γ · Δ · Α</div>
+      <p style="color:#9575cd;font-size:.82em;text-align:center;margin-bottom:8px;">↑ Decodiere alle 5 Symbole. Das <strong style="color:#ffd700;">3. Symbol</strong> ist die gesuchte Ortsangabe.</p>
+
+      <div class="dec-rows" id="decRows"></div>
+      <div style="text-align:center;margin-top:10px;">
+        <button class="btn bblu" id="btnDec" onclick="checkDecode()" disabled>✔ Decodierung prüfen</button>
+        <div class="fb" id="fbDec"></div>
+      </div>
+    </div>
+
+    <!-- Schritt 2: Schlussfolgerung -->
+    <div class="step2" id="step2_s3">
+      <div class="tb2">
+        <h3>🧭 Schritt 2: Die kosmische Adresse</h3>
+        <p class="tnote">Du hast die Sequenz decodiert. Beantworte jetzt die entscheidende Frage:</p>
+        <p style="color:#e040fb;font-size:.92em;font-weight:600;margin:8px 0;">Das 3. Symbol der Sequenz ist <span style="font-size:1.2em;letter-spacing:2px;">Γ</span>. Welchen Planeten bezeichnet es, und an welcher Position (von der Sonne) steht er?</p>
+        <div style="display:flex;gap:9px;flex-wrap:wrap;align-items:center;margin-top:8px;">
+          <span style="color:#9575cd;font-size:.85em;">Planet:</span>
+          <select id="selP" style="background:#111827;color:#90caf9;border:1px solid #37474f;border-radius:6px;padding:5px 9px;font-size:.85em;">
+            <option value="">– wählen –</option>
+            <option>Merkur</option><option>Venus</option><option>Erde</option><option>Mars</option>
+            <option>Jupiter</option><option>Saturn</option><option>Uranus</option><option>Neptun</option>
+          </select>
+          <span style="color:#9575cd;font-size:.85em;">Position:</span>
+          <select id="selN" style="background:#111827;color:#90caf9;border:1px solid #37474f;border-radius:6px;padding:5px 9px;font-size:.85em;">
+            <option value="">–</option><option>1</option><option>2</option><option>3</option><option>4</option>
+            <option>5</option><option>6</option><option>7</option><option>8</option>
+          </select>
+          <button class="btn bblu" onclick="checkPP()" style="padding:6px 13px;font-size:.82em;">Prüfen</button>
+        </div>
+        <div class="fb" id="fbPP"></div>
+      </div>
+
+      <div class="cs">
+        <h3>🔐 Code-Rätsel – Station 3</h3>
+        <div class="cs-riddle">An welcher Position steht der Planet, den die Aliens markiert haben?<br>Das ist eure <strong>dritte Ziffer</strong>!</div>
+        <div class="crow">
+          <input type="number" id="inp3" min="0" max="9" placeholder="?">
+          <button class="btn-ck" onclick="checkCode(3,3)">✔ Bestätigen</button>
+        </div>
+        <div class="fb" id="fb3"></div>
+        <br><button class="hbtn" onclick="togHint('h3')">💡 Tipp</button>
+        <div class="hbox" id="h3">Γ ist der 3. griechische Buchstabe → 3. Planet von der Sonne = ?</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Final -->
+<div class="fin" id="finBox">
+  <h2>🌌 Finalcode</h2>
+  <p style="color:#7e57c2;font-size:.88em;margin-bottom:14px;">Kombiniert alle drei Ziffern – das ergibt den Entschlüsselungscode!</p>
+  <div class="digits">
+    <div class="dgt" id="d1">?</div><div class="sep">–</div>
+    <div class="dgt" id="d2">?</div><div class="sep">–</div>
+    <div class="dgt" id="d3">?</div>
+  </div>
+  <p style="color:#4527a0;font-size:.8em;">Schließt alle 3 Stationen ab, um den Code freizuschalten.</p>
+  <button class="bfin" id="btnFin" onclick="doFinal()" disabled>🔓 Botschaft entschlüsseln</button>
+</div>
+
+<!-- Victory -->
+<div class="vic" id="vicBox">
+  <div class="seti-tag" style="margin-bottom:10px;">▸ MISSION ABGESCHLOSSEN · SETI-PROTOKOLL XK-17 · CODE VERIFIZIERT ◂</div>
+  <div style="font-size:3em;margin-bottom:8px;">🛸🌍📡</div>
+  <h2>ERSTKONTAKT HERGESTELLT!</h2>
+  <p style="color:#b2ebf2;margin-bottom:14px;">Zugangscode <strong style="color:#ffd700;font-size:1.15em;">4 – 8 – 3</strong> korrekt. Verbindung aufgebaut.</p>
+  <div class="time-box">
+    <div class="tlbl">⏱ MISSIONSDAUER</div>
+    <div class="tval" id="finTime">--:--</div>
+    <div class="tsub" id="penSub"></div>
+  </div>
+  <div class="amsg" style="text-align:left;border-color:#00e5ff;background:rgba(0,229,255,.05);">
+    <div style="font-family:monospace;font-size:.72em;letter-spacing:2px;color:#00e5ff;margin-bottom:10px;">📡 ENTSCHLÜSSELTE ALIEN-BOTSCHAFT · VOLLSTÄNDIG · XK-17 · 301 LJ</div>
+    <div style="font-family:monospace;color:#006978;font-size:.76em;margin-bottom:12px;">▓▒░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░▒▓</div>
+    <p style="line-height:1.85;color:#e0f7fa;">"Wir haben euren Planeten seit Jahrhunderten beobachtet – den <strong style="color:#ffd700;">dritten</strong> von eurer Sonne, mit flüssigem Wasser auf 71 % der Oberfläche. Er liegt in der <strong style="color:#ffd700;">habitablen Zone</strong>. Er hat eine Atmosphäre. Er hat ein Magnetfeld. Er hat Leben.</p>
+    <p style="margin-top:10px;line-height:1.85;color:#e0f7fa;">Ihr seid nicht allein im Universum. Doch die Entfernungen zwischen uns messen sich in Jahrhunderten von Licht – <strong style="color:#ffd700;">301 Lichtjahre</strong> trennen uns. Kein Raumschiff kann das überbrücken. Nur Gedanken. Nur Signale.</p>
+    <p style="margin-top:10px;line-height:1.85;color:#e0f7fa;">Wir fragen euch: Wie lange noch, bis ihr selbst sucht? Die Antwort liegt nicht in den Sternen. Sie liegt in euren Laboren, euren Teleskopen, euren Raumsonden. <strong style="color:#ffd700;">Sucht weiter.</strong>"</p>
+    <div style="font-family:monospace;color:#006978;font-size:.76em;margin:12px 0;">▓▒░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░▒▓</div>
+    <div class="sender" style="color:#455a64;font-size:.72em;font-family:monospace;">— Signal von Kepler-1649c · 301 Lichtjahre · Frequenz 1420 MHz (Wasserstofflinie)<br>Empfangen: SETI-FAST-Teleskop · Protokoll XK-17 · Klassifiziert: ALPHA</div>
+  </div>
+  <p style="color:#a5d6a7;margin-top:14px;font-size:.95em;">🎊 Herzlichen Glückwunsch – alle 3 Protokolle entschlüsselt!</p>
+</div>
+
+<footer>Escape Room „Mission: Kontakt!" · Klasse 7 Physik NRW · Terra X: Harald Lesch – „Leben im All: unmögliche Suche?"</footer>
+</div>
+
+<script>
+// ── Dossier ────────────────────────────────────────────────────────────────
+function togDossier(){const b=document.getElementById('dosBody'),a=document.getElementById('dosArrow');if(b.style.display==='block'){b.style.display='none';a.classList.remove('open');}else{b.style.display='block';a.classList.add('open');}}
+
+// ── Stars ──────────────────────────────────────────────────────────────────
+const cv=document.getElementById('stars'),cx=cv.getContext('2d');let SA=[];
+function drawStars(){cv.width=window.innerWidth;cv.height=Math.max(document.body.scrollHeight,window.innerHeight);cx.clearRect(0,0,cv.width,cv.height);if(!SA.length)for(let i=0;i<190;i++)SA.push({x:Math.random(),y:Math.random(),r:Math.random()*1.3+.2,a:Math.random()*.65+.15});SA.forEach(s=>{cx.beginPath();cx.arc(s.x*cv.width,s.y*cv.height,s.r,0,Math.PI*2);cx.fillStyle=`rgba(255,255,255,${s.a})`;cx.fill();});}
+drawStars();window.addEventListener('resize',drawStars);window.addEventListener('scroll',drawStars);
+
+// ── Timer & Penalty ────────────────────────────────────────────────────────
+let TOTAL=45*60, secsLeft=TOTAL, elapsed=0, penalties=0, tIv=null;
+function pad(n){return String(n).padStart(2,'0');}
+function updTimer(){const m=Math.floor(secsLeft/60),s=secsLeft%60;const el=document.getElementById('timerNum');el.textContent=pad(m)+':'+pad(s);el.style.color=secsLeft<=300?'#ff1744':'#ff5252';}
+function startTimer(){tIv=setInterval(()=>{if(secsLeft>0){secsLeft--;elapsed=TOTAL-secsLeft;updTimer();}else{clearInterval(tIv);document.getElementById('timerNum').textContent='⏰ ZEIT!';}},1000);}
+function addPenalty(){
+  penalties+=30; secsLeft=Math.max(0,secsLeft-30); updTimer();
+  const pt=document.getElementById('penaltyTxt');
+  pt.style.display='block';
+  pt.textContent='⚠️ +30 Sek. Strafzeit (gesamt: '+(penalties/60<1?penalties+' Sek':Math.floor(penalties/60)+' Min '+penalties%60+' Sek')+')';
+}
+function stopTimer(){
+  clearInterval(tIv);
+  const m=Math.floor(elapsed/60),s=elapsed%60;
+  document.getElementById('finTime').textContent=pad(m)+':'+pad(s);
+  if(penalties>0)document.getElementById('penSub').textContent='davon '+penalties+' Sek. Strafzeit für '+Math.round(penalties/30)+' Fehleingabe(n)';
+}
+
+// Countdown
+let cd=3;const cdIv=setInterval(()=>{cd--;if(cd<=0){clearInterval(cdIv);document.getElementById('cdo').style.display='none';startTimer();}else document.getElementById('cdn').textContent=cd;},1000);
+
+// ── Station logic ──────────────────────────────────────────────────────────
+const done={1:false,2:false,3:false};
+const attempts={1:0,2:0,3:0};
+
+function togBody(n){const s=document.getElementById('s'+n);if(s.classList.contains('locked'))return;const b=document.getElementById('body'+n);b.style.display=b.style.display==='none'?'block':'none';}
+function showStep2(id){const el=document.getElementById(id);el.style.display='block';setTimeout(()=>el.scrollIntoView({behavior:'smooth',block:'nearest'}),200);}
+function unlockSt(n){const st=document.getElementById('s'+n);st.classList.remove('locked');st.classList.add('open');document.getElementById('tag'+n).textContent='🔓 ZUGANG GEWÄHRT';document.getElementById('tag'+n).className='stag topen';document.getElementById('body'+n).style.display='block';setTimeout(()=>st.scrollIntoView({behavior:'smooth',block:'start'}),300);}
+function completeSt(n,code){done[n]=true;const st=document.getElementById('s'+n);st.classList.remove('open');st.classList.add('done');document.getElementById('tag'+n).textContent='✔ ENTSCHLÜSSELT';document.getElementById('tag'+n).className='stag tdone';document.getElementById('d'+n).textContent=code;document.getElementById('d'+n).classList.add('rdy');const c=Object.values(done).filter(Boolean).length;document.getElementById('pf').style.width=(c/3*100)+'%';document.getElementById('pl').textContent=c+' von 3 Protokollen entschlüsselt';if(n<3){showFragment(n,()=>unlockSt(n+1));}else{showFragment(3,()=>{document.getElementById('btnFin').disabled=false;setTimeout(()=>document.getElementById('finBox').scrollIntoView({behavior:'smooth'}),400);});}}
+
+// ── Fragment Modal ──────────────────────────────────────────────────────────
+const FRAGMENTS=[
+  {num:'FRAGMENT 1 / 3 DEKODIERT',
+   msg:'"…wir haben euren Planeten beobachtet. Den dritten von eurer Sonne. Mit dem Wasser. Mit der Atmosphäre. Mit dem Leben. Ihr nennt ihn Erde. Wir kennen ihn seit langer Zeit."',
+   cite:'Quelle: XK-17 · Frequenz 1420 MHz · Signalstärke 87 %',
+   btn:'▶ Weiter zu PROTOKOLL 2'},
+  {num:'FRAGMENT 2 / 3 DEKODIERT',
+   msg:'"…wir haben eure acht Welten kartiert. Die kleinen Steinplaneten. Die gewaltigen Gasgiganten. Eure Monde mit verborgenen Ozeanen. Ihr seid nicht die Einzigen, die suchen."',
+   cite:'Quelle: XK-17 · Frequenz 1420 MHz · Signalstärke 91 %',
+   btn:'▶ Weiter zu PROTOKOLL 3'},
+  {num:'ALLE 3 FRAGMENTE REKONSTRUIERT',
+   msg:'"…die Koordinaten in diesem Signal sind eure Adresse im Kosmos. Wir haben sie hinterlegt, damit ihr wisst: Jemand schaut zu. Jemand wartet. Entschlüsselt den Finalcode – und öffnet die Verbindung."',
+   cite:'Quelle: XK-17 · Entfernung: 301 Lichtjahre · ÜBERTRAGUNG VOLLSTÄNDIG',
+   btn:'🔓 Finalcode eingeben'},
+];
+let fragCB=null;
+function showFragment(n,cb){
+  fragCB=cb||null;
+  const f=FRAGMENTS[n-1];
+  document.getElementById('fNum').textContent=f.num;
+  document.getElementById('fMsg').textContent=f.msg;
+  document.getElementById('fCite').textContent=f.cite;
+  document.getElementById('fragBtn').textContent=f.btn;
+  if(n===3){document.getElementById('fBar2').textContent='▓▒░ BOTSCHAFT VOLLSTÄNDIG EMPFANGEN ░▒▓';}
+  document.getElementById('fragModal').style.display='flex';
+}
+function closeFragModal(){document.getElementById('fragModal').style.display='none';if(fragCB){fragCB();fragCB=null;}}
+
+function checkCode(n,correct){
+  const v=parseInt(document.getElementById('inp'+n).value,10);
+  const fb=document.getElementById('fb'+n);
+  if(v===correct){fb.textContent='✅ Richtig! Ziffer '+correct+' gespeichert.';fb.className='fb ok';completeSt(n,correct);}
+  else{attempts[n]++;addPenalty();fb.textContent='❌ Falsch! +30 Sek. Strafzeit. Versuch '+attempts[n]+'/3.';fb.className='fb er';document.getElementById('inp'+n).value='';if(attempts[n]>=2)document.getElementById('h'+n).style.display='block';}
+}
+function togHint(id){const el=document.getElementById(id);el.style.display=el.style.display==='block'?'none':'block';}
+function doFinal(){document.getElementById('finBox').style.display='none';stopTimer();const v=document.getElementById('vicBox');v.style.display='block';setTimeout(()=>v.scrollIntoView({behavior:'smooth'}),100);}
+
+// ── STATION 1: WAHR/FALSCH ──────────────────────────────────────────────────
+const WF_ITEMS=[
+  {t:'Der Jupitermond Europa hat wahrscheinlich einen flüssigen Ozean unter seiner Eisoberfläche, beheizt durch Gezeitenkräfte.',c:'W'},
+  {t:'Die habitable Zone eines Sterns wird auch als „Goldlöckchen-Zone" bezeichnet.',c:'W'},
+  {t:'Enceladus, ein Mond des Saturn, schleudert nachweislich Wasserdampf-Fontänen ins All.',c:'W'},
+  {t:'Flüssiges Wasser kann auch ohne direkte Sonnenenergie existieren – zum Beispiel durch Gezeitenwärme.',c:'W'},
+  {t:'Die Venus liegt in der habitablen Zone der Sonne und hat daher flüssiges Wasser an der Oberfläche.',c:'F'},
+  {t:'Auf dem Mars gibt es heute ausgedehnte flüssige Ozeane an der Oberfläche.',c:'F'},
+  {t:'Ein Lichtjahr ist eine Zeiteinheit – es gibt an, wie lang Licht für eine bestimmte Strecke braucht.',c:'F'},
+  {t:'Die Erde ist der vierte Planet von der Sonne aus gesehen.',c:'F'},
+  {t:'Alle bekannten Lebensformen brauchen Sauerstoff, um zu überleben.',c:'F'},
+  {t:'Der Mars hat eine schützende Magnetfeld-Hülle ähnlich wie die Erde.',c:'F'},
+];
+const wfSel={};
+(function buildWF(){
+  const g=document.getElementById('wfGrid');
+  WF_ITEMS.forEach((item,i)=>{
+    wfSel[i]=null;
+    const row=document.createElement('div');row.className='wf-row';
+    const num=document.createElement('div');num.className='wf-num';num.textContent=(i+1)+'.';
+    const txt=document.createElement('div');txt.className='wf-text';txt.textContent=item.t;
+    const btns=document.createElement('div');btns.className='wf-btns';
+    const wb=document.createElement('button');wb.className='wfb';wb.textContent='WAHR';wb.id='w'+i;wb.onclick=()=>{wfSel[i]='W';wb.classList.add('wa');fb.classList.remove('fa');checkAllWF();};
+    const fb=document.createElement('button');fb.className='wfb';fb.textContent='FALSCH';fb.id='f'+i;fb.onclick=()=>{wfSel[i]='F';fb.classList.add('fa');wb.classList.remove('wa');checkAllWF();};
+    btns.appendChild(wb);btns.appendChild(fb);
+    row.appendChild(num);row.appendChild(txt);row.appendChild(btns);
+    g.appendChild(row);
+  });
+})();
+function checkAllWF(){document.getElementById('btnWF').disabled=Object.values(wfSel).some(v=>v===null);}
+function checkWF(){
+  let bad=0;
+  WF_ITEMS.forEach((item,i)=>{if(wfSel[i]!==item.c)bad++;});
+  const fb=document.getElementById('fbWF');
+  if(bad===0){fb.textContent='✅ Alle 10 Aussagen korrekt! Schritt 2 ist freigeschaltet.';fb.className='fb ok';showStep2('step2_s1');}
+  else{fb.textContent='❌ Noch '+bad+' Aussage(n) falsch. Lest nochmal sorgfältig – einige Aussagen sind Fallen!';fb.className='fb er';}
+}
+
+// Deduction
+let deductDone=false;
+function pickDeduct(card,verdict){
+  if(deductDone)return;
+  const fb=document.getElementById('fbDeduct');
+  if(verdict==='correct'){card.classList.add('chosen');fb.textContent='✅ Richtig! Himmelskörper B erfüllt alle vier Voraussetzungen – das ist die Erde. Jetzt den Code eingeben!';fb.className='fb ok';deductDone=true;}
+  else{card.classList.add('wrong-pick');setTimeout(()=>card.classList.remove('wrong-pick'),1000);fb.textContent='❌ Dieser Himmelskörper erfüllt nicht alle vier Voraussetzungen gleichzeitig. Lies die Beschreibungen nochmal!';fb.className='fb er';}
+}
+
+// ── STATION 2: ANAGRAMME ───────────────────────────────────────────────────
+const ANAGRAMS=[
+  {scr:'REKMUR', ans:'MERKUR'},
+  {scr:'NEVUS',  ans:'VENUS'},
+  {scr:'REDE',   ans:'ERDE'},
+  {scr:'RASM',   ans:'MARS'},
+  {scr:'PIRETUJ',ans:'JUPITER'},
+  {scr:'TURNAS', ans:'SATURN'},
+  {scr:'SUNARU', ans:'URANUS'},
+  {scr:'UENTPN', ans:'NEPTUN'},
+];
+(function buildAng(){
+  const g=document.getElementById('angGrid');
+  ANAGRAMS.forEach((a,i)=>{
+    const row=document.createElement('div');row.className='ang-row';
+    const word=document.createElement('div');word.className='ang-word';word.textContent=a.scr;
+    const inp=document.createElement('input');inp.className='ang-input';inp.type='text';inp.id='ai'+i;inp.placeholder='?';inp.maxLength=8;
+    inp.addEventListener('input',()=>{inp.value=inp.value.toUpperCase();});
+    const stat=document.createElement('span');stat.className='ang-status';stat.id='as'+i;stat.textContent='';
+    row.appendChild(word);row.appendChild(inp);row.appendChild(stat);
+    g.appendChild(row);
+  });
+})();
+function checkAnagrams(){
+  let bad=0;
+  ANAGRAMS.forEach((a,i)=>{
+    const inp=document.getElementById('ai'+i);
+    const stat=document.getElementById('as'+i);
+    if(inp.value.trim()===a.ans){inp.classList.add('ok');inp.classList.remove('bad');stat.textContent='✓';}
+    else{inp.classList.add('bad');inp.classList.remove('ok');stat.textContent='✗';bad++;}
+  });
+  const fb=document.getElementById('fbAng');
+  if(bad===0){fb.textContent='✅ Alle 8 Anagramme gelöst! Schritt 2 freigeschaltet.';fb.className='fb ok';showStep2('step2_s2');buildDrag();}
+  else{fb.textContent='❌ '+bad+' Anagramm(e) noch falsch (rot markiert). Weiterdenken!';fb.className='fb er';}
+}
+
+// Drag & Drop
+const PLANETS=['Merkur','Venus','Erde','Mars','Jupiter','Saturn','Uranus','Neptun'];
+let dragEl=null, slotData=Array(8).fill(null);
+function buildDrag(){
+  const pool=document.getElementById('pool'),slotsEl=document.getElementById('slots');
+  pool.innerHTML='';slotsEl.innerHTML='';slotData=Array(8).fill(null);
+  [...PLANETS].sort(()=>Math.random()-.5).forEach(p=>{
+    const el=document.createElement('div');el.className='pitem';el.textContent=p;el.draggable=true;el.dataset.p=p;
+    el.addEventListener('dragstart',e=>{dragEl=el;el.classList.add('dragging');e.dataTransfer.effectAllowed='move';});
+    el.addEventListener('dragend',()=>el.classList.remove('dragging'));
+    pool.appendChild(el);
+  });
+  for(let i=0;i<8;i++){
+    const row=document.createElement('div');row.className='dslot';
+    const num=document.createElement('div');num.className='snum';num.textContent=(i+1)+'.';
+    const box=document.createElement('div');box.className='sbox';box.dataset.i=i;box.textContent='—';
+    box.addEventListener('dragover',e=>{e.preventDefault();box.classList.add('dov');});
+    box.addEventListener('dragleave',()=>box.classList.remove('dov'));
+    box.addEventListener('drop',e=>{e.preventDefault();dropToSlot(box,i);});
+    row.appendChild(num);row.appendChild(box);slotsEl.appendChild(row);
+  }
+}
+function dropToSlot(box,i){
+  box.classList.remove('dov');if(!dragEl)return;
+  if(slotData[i]){const old=document.querySelector(`.pitem[data-p="${slotData[i]}"]`);if(old){old.classList.remove('placed');old.draggable=true;}}
+  slotData.forEach((p,j)=>{if(p===dragEl.dataset.p&&j!==i){const b=document.querySelector('.sbox[data-i="'+j+'"]');if(b){b.textContent='—';b.classList.remove('filled','wrong');slotData[j]=null;}}});
+  slotData[i]=dragEl.dataset.p;box.textContent=dragEl.dataset.p;box.classList.add('filled');box.classList.remove('wrong');dragEl.classList.add('placed');dragEl.draggable=false;
+  document.getElementById('btnDrag').disabled=slotData.some(p=>!p);
+}
+function dropToPool(){}
+function resetDrag(){document.getElementById('fbDrag').className='fb';document.getElementById('btnDrag').disabled=true;buildDrag();}
+function checkDrag(){
+  const boxes=document.querySelectorAll('.sbox');let ok=true;
+  PLANETS.forEach((p,i)=>{if(slotData[i]===p){boxes[i].classList.add('filled');boxes[i].classList.remove('wrong');}else{boxes[i].classList.add('wrong');ok=false;}});
+  const fb=document.getElementById('fbDrag');
+  if(ok){fb.textContent='✅ Perfekt! Alle 8 in richtiger Reihenfolge. Schritt 3 freigeschaltet.';fb.className='fb ok';showStep2('step2_quiz');buildQuiz();}
+  else{fb.textContent='❌ Noch nicht ganz – rot markierte Felder korrigieren!';fb.className='fb er';}
+}
+
+// Quiz
+let q1ok=false,q2ok=false;
+function buildQuiz(){
+  [['Mars','Jupiter','Saturn','Uranus'],'q1btns'].reduce((opts,id,idx)=>{if(idx===1){const g=document.getElementById(id);opts.forEach(p=>{const b=document.createElement('button');b.className='qbtn';b.textContent=p;b.onclick=()=>ansQ1(p,b);g.appendChild(b);});}return opts;},[['Mars','Jupiter','Saturn','Uranus']]);
+  const g1=document.getElementById('q1btns');
+  ['Mars','Jupiter','Saturn','Uranus'].forEach(p=>{const b=document.createElement('button');b.className='qbtn';b.textContent=p;b.onclick=()=>ansQ1(p,b);g1.appendChild(b);});
+  const g2=document.getElementById('q2btns');
+  ['Merkur und Venus','Venus und Erde','Saturn und Neptun','Jupiter und Neptun'].forEach(p=>{const b=document.createElement('button');b.className='qbtn';b.textContent=p;b.onclick=()=>ansQ2(p,b);g2.appendChild(b);});
+}
+function ansQ1(p,btn){if(q1ok)return;const fb=document.getElementById('fbQ1');if(p==='Jupiter'){btn.classList.add('qok');fb.textContent='✅ Richtig! Jupiter = 5. Planet.';fb.className='fb ok';q1ok=true;document.getElementById('q2wrap').style.display='block';}else{btn.classList.add('qno');fb.textContent='❌ Falsch. Schau auf deine Reihenfolge aus Schritt 2!';fb.className='fb er';}}
+function ansQ2(p,btn){if(q2ok)return;const fb=document.getElementById('fbQ2');if(p==='Saturn und Neptun'){btn.classList.add('qok');fb.textContent='✅ Richtig! Uranus liegt zwischen Saturn (6.) und Neptun (8.).';fb.className='fb ok';q2ok=true;}else{btn.classList.add('qno');fb.textContent='❌ Falsch. Saturn=6., Neptun=8., was liegt dazwischen?';fb.className='fb er';}}
+
+// ── STATION 3: CIPHER ──────────────────────────────────────────────────────
+const GREEKLETTERS=['Α','Β','Γ','Δ','Ε','Ζ','Η','Θ'];
+const GREEK_NAMES=['Alpha','Beta','Gamma','Delta','Epsilon','Zeta','Eta','Theta'];
+const SEQ=['Ζ','Ε','Γ','Δ','Α'];
+const SEQ_ANS=['Saturn','Jupiter','Erde','Mars','Merkur'];
+
+(function buildGreek(){
+  const g=document.getElementById('greekSeq');
+  GREEKLETTERS.forEach((s,i)=>{
+    const cell=document.createElement('div');cell.className='greek-cell';
+    cell.innerHTML=`<div class="gsym">${s}</div><div class="gnum">${i+1}. (${GREEK_NAMES[i]})</div>`;
+    g.appendChild(cell);
+  });
+})();
+
+(function buildDecRows(){
+  const wrap=document.getElementById('decRows');
+  SEQ.forEach((sym,i)=>{
+    const row=document.createElement('div');row.className='dec-row'+(i===2?' hl':'');
+    const s=document.createElement('span');s.className='dec-sym';s.textContent=sym;
+    const arr=document.createElement('span');arr.className='dec-arr';arr.textContent='→';
+    const sel=document.createElement('select');sel.className='dec-sel';sel.id='dc'+i;
+    sel.innerHTML='<option value="">– Planet –</option>'+PLANETS.map(p=>`<option>${p}</option>`).join('');
+    sel.addEventListener('change',()=>{document.getElementById('btnDec').disabled=[0,1,2,3,4].some(j=>!document.getElementById('dc'+j).value);});
+    const pos=document.createElement('span');pos.className='dec-pos';pos.textContent='(Position '+(GREEKLETTERS.indexOf(sym)+1)+')';
+    row.appendChild(s);row.appendChild(arr);row.appendChild(sel);row.appendChild(pos);
+    if(i===2){const lbl=document.createElement('span');lbl.className='hl-badge';lbl.textContent='← gesucht!';row.appendChild(lbl);}
+    wrap.appendChild(row);
+  });
+})();
+
+function checkDecode(){
+  let bad=0;
+  SEQ_ANS.forEach((ans,i)=>{if(document.getElementById('dc'+i).value!==ans)bad++;});
+  const fb=document.getElementById('fbDec');
+  if(bad===0){fb.textContent='✅ Alle 5 Symbole korrekt decodiert! Schritt 2 ist freigeschaltet.';fb.className='fb ok';showStep2('step2_s3');}
+  else{fb.textContent='❌ '+bad+' Symbol(e) noch falsch. Hinweis: Ζ ist der 6. griechische Buchstabe → 6. Planet im Sonnensystem.';fb.className='fb er';}
+}
+function checkPP(){
+  const p=document.getElementById('selP').value,n=document.getElementById('selN').value;
+  const fb=document.getElementById('fbPP');
+  if(p==='Erde'&&n==='3'){fb.textContent='✅ Korrekt! Γ = 3. Buchstabe = Erde = 3. Planet. Jetzt den Code eingeben!';fb.className='fb ok';}
+  else{fb.textContent='❌ Noch nicht ganz. Γ ist der 3. griechische Buchstabe – welcher Planet steht an 3. Stelle?';fb.className='fb er';}
+}
+</script>
+</body>
+</html>
